@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claim or Cap? — ChatEVM fact-checks poidh</title>
+<meta name="description" content="Pick a real poidh claim. A tiny chat model living inside an Ethereum contract stamps it CLAIM or CAP. Deterministic, replayable, and absolutely not a real fact-check. Built for poidh bounty #1601.">
+<meta property="og:title" content="Claim or Cap? — ChatEVM fact-checks poidh">
+<meta property="og:description" content="A 200k-parameter model inside Ethereum L1 stamps real poidh claims CLAIM or CAP. Built for poidh bounty #1601: Build the coolest thing using ChatEVM x poidh.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23f7f1e3'/%3E%3Ctext x='50' y='68' font-size='58' font-family='Georgia' font-weight='bold' text-anchor='middle' fill='%23b3231b'%3E?%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#f7f1e3; --paper2:#fffdf6; --ink:#1a1712; --muted:#6b6252;
+  --red:#b3231b; --green:#1e7a3c; --blue:#1d4e89; --gold:#b8860b;
+  --line:#d8cdb2; --shadow:0 2px 0 rgba(26,23,18,.9);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:Georgia,'Times New Roman',serif;line-height:1.5;
+  background-image:radial-gradient(rgba(26,23,18,.05) 1px,transparent 1px);background-size:22px 22px}
+a{color:var(--blue)}
+.mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px 64px}
+/* masthead */
+.topbar{border-bottom:3px double var(--ink);padding:10px 0 8px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.masthead{text-align:center;padding:26px 0 6px}
+.kicker{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;letter-spacing:.35em;text-transform:uppercase;color:var(--red);font-weight:700}
+h1{font-size:clamp(44px,8vw,92px);line-height:.95;margin:6px 0 4px;font-weight:900;letter-spacing:-.01em}
+h1 .or{font-style:italic;font-weight:400;font-size:.55em;vertical-align:.18em}
+h1 .cap{color:var(--red)}
+.tagline{font-size:clamp(16px,2.4vw,21px);font-style:italic;color:#3d362a;max-width:760px;margin:8px auto 0}
+.rule{border-top:4px solid var(--ink);border-bottom:1px solid var(--ink);height:7px;margin:18px 0}
+.disclaimer{border:2px solid var(--red);color:var(--red);background:rgba(179,35,27,.05);
+  padding:10px 14px;text-align:center;font-weight:700;font-size:15px}
+.disclaimer span{font-weight:400;color:var(--ink)}
+/* layout */
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:26px;margin-top:26px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--paper2);border:2px solid var(--ink);box-shadow:var(--shadow);padding:20px}
+.panel h2{margin:0 0 4px;font-size:26px}
+.panel .sub{color:var(--muted);font-size:14px;margin:0 0 16px}
+.step{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.25em;text-transform:uppercase;color:var(--red);font-weight:700}
+/* controls */
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+select,input[type=text],input[type=number],textarea{
+  font:inherit;font-size:15px;background:#fff;border:2px solid var(--ink);padding:9px 10px;color:var(--ink)}
+select{cursor:pointer}
+input[type=number]{width:110px}
+textarea{width:100%;min-height:74px;resize:vertical}
+button{font:inherit;font-weight:700;cursor:pointer;border:2px solid var(--ink);
+  background:var(--ink);color:var(--paper);padding:9px 16px;box-shadow:3px 3px 0 rgba(26,23,18,.35)}
+button:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 rgba(26,23,18,.35)}
+button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(26,23,18,.35)}
+button.ghost{background:transparent;color:var(--ink)}
+button.red{background:var(--red);border-color:var(--red)}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+details{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:700}
+.hint{font-size:13px;color:var(--muted)}
+.status{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;margin-top:12px;min-height:1.2em}
+.status.err{color:var(--red)} .status.ok{color:var(--green)}
+/* bounty + claims */
+.bounty{border:1px solid var(--line);background:#fff;padding:14px 16px;margin-top:16px}
+.bounty h3{margin:0 0 4px;font-size:20px;line-height:1.25}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.badge{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.06em;
+  border:1.5px solid var(--ink);padding:2px 8px;text-transform:uppercase;background:var(--paper)}
+.badge.live{border-color:var(--green);color:var(--green)}
+.badge.snap{border-color:var(--gold);color:#8a6508}
+.claims{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.claim{border:1.5px solid var(--ink);background:#fff;padding:12px 14px;cursor:pointer;position:relative;text-align:left;width:100%;
+  font:inherit;color:var(--ink);box-shadow:none}
+.claim:hover{background:#fff8e6;transform:none;box-shadow:3px 3px 0 rgba(26,23,18,.25)}
+.claim.selected{border-color:var(--red);background:#fff3f0;box-shadow:3px 3px 0 rgba(179,35,27,.35)}
+.claim .t{font-weight:700;font-size:16px;line-height:1.3;display:block;padding-right:86px}
+.claim .m{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--muted);display:block;margin-top:4px;word-break:break-all}
+.claim .d{font-size:13.5px;color:#4a4335;display:block;margin-top:6px}
+.claim .mini-stamp{position:absolute;top:10px;right:10px;font-family:ui-monospace,Menlo,monospace;font-weight:900;
+  font-size:13px;letter-spacing:.12em;border:2.5px solid currentColor;border-radius:4px;padding:1px 7px;transform:rotate(6deg);display:none}
+.claim.checked .mini-stamp{display:block}
+.mini-stamp.claim-v{color:var(--green)} .mini-stamp.cap-v{color:var(--red)}
+/* verdict desk */
+.desk{position:sticky;top:16px}
+@media(max-width:900px){.desk{position:static}}
+.selected-claim{border-left:5px solid var(--red);padding:4px 0 4px 12px;margin:12px 0}
+.selected-claim .t{font-weight:700;font-size:18px;line-height:1.3}
+.variants{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chip{background:#fff;color:var(--ink);font-size:13px;padding:5px 10px;box-shadow:none;border-width:1.5px}
+.chip.on{background:var(--ink);color:var(--paper)}
+.promptbox{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px}
+.ask{width:100%;font-size:19px;padding:14px;margin-top:12px;background:var(--red);border-color:#7d1712}
+.loading{display:none;margin-top:16px;text-align:center}
+.loading.on{display:block}
+.spinner{width:44px;height:44px;margin:0 auto 8px;border:5px solid var(--line);border-top-color:var(--red);
+  border-radius:50%;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spinner{animation-duration:2.4s}}
+.result{display:none;margin-top:18px;border-top:3px double var(--ink);padding-top:16px}
+.result.on{display:block}
+.stamp-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.stamp{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:900;font-size:52px;letter-spacing:.1em;
+  border:6px solid currentColor;border-radius:8px;padding:2px 22px;transform:rotate(-7deg);
+  text-transform:uppercase;mix-blend-mode:multiply}
+.stamp.claim-v{color:var(--green)} .stamp.cap-v{color:var(--red)}
+.conf{font-size:15px} .conf b{font-size:22px}
+.reply{font-size:24px;font-style:italic;line-height:1.35;margin:16px 0 6px}
+.reply::before{content:"“"} .reply::after{content:"”"}
+.kv{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:#fff;border:1px solid var(--line);
+  padding:10px 12px;margin-top:12px;word-break:break-all;white-space:pre-wrap}
+.kv b{color:var(--muted);font-weight:400}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.replay-note{font-size:14px;margin-top:10px}
+.replay-note.ok{color:var(--green);font-weight:700}
+.errorbox{display:none;border:2px solid var(--red);background:rgba(179,35,27,.06);padding:12px 14px;margin-top:16px}
+.errorbox.on{display:block}
+/* free prompt + footer */
+.free{margin-top:26px}
+footer{margin-top:44px;border-top:3px double var(--ink);padding-top:18px;font-size:14.5px;color:#3d362a}
+footer .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+footer h3{margin:0 0 6px;font-size:16px;text-transform:uppercase;letter-spacing:.1em}
+.tally{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <span>The Onchain Fact-Check Desk</span>
+    <span>Ethereum L1 · eth_call · no wallet needed</span>
+    <span>Built for poidh bounty #1601</span>
+  </div>
+
+  <header class="masthead">
+    <div class="kicker">ChatEVM × poidh</div>
+    <h1>Claim <span class="or">or</span> <span class="cap">Cap?</span></h1>
+    <p class="tagline">Pick a real poidh claim. A tiny chat model that lives entirely inside an
+    Ethereum contract reads it, mumbles something, and stamps it <b>CLAIM</b> or <b>CAP</b>.</p>
+  </header>
+  <div class="rule"></div>
+  <p class="disclaimer">⚠ NOT A REAL FACT-CHECK. <span>The model has ~200k parameters, reads only the first
+  ~7 words of your prompt, and knows nothing about the claim. The stamp is a deterministic hash of its
+  reply — entertainment only. Always verify proof yourself on poidh.</span></p>
+
+  <main class="grid">
+    <!-- LEFT: bounty + claims -->
+    <section class="panel" aria-labelledby="pick-h">
+      <div class="step">Step 1 · Pick a bounty</div>
+      <h2 id="pick-h">Load real poidh claims</h2>
+      <p class="sub">Live data comes from poidh's public <span class="mono">/data</span> endpoint.
+      Default is bounty <b>#1601</b> — the very bounty this app was built for.</p>
+      <div class="controls">
+        <label class="hint" for="chain">Chain</label>
+        <select id="chain">
+          <option value="base" selected>Base</option>
+          <option value="arbitrum">Arbitrum</option>
+          <option value="mainnet">Ethereum mainnet</option>
+        </select>
+        <label class="hint" for="bountyId">Bounty ID</label>
+        <input type="number" id="bountyId" value="1601" min="1">
+        <button id="loadLive" type="button">Load live from poidh</button>
+        <button id="loadSnap" type="button" class="ghost">Bundled snapshot of #1601</button>
+      </div>
+      <div class="status" id="loadStatus" role="status"></div>
+
+      <details>
+        <summary>Live fetch blocked? Paste bounty JSON or add a claim manually</summary>
+        <p class="hint">Open <span class="mono" id="dataUrlHint">https://poidh.xyz/base/bounty/1601/data</span>,
+        copy the JSON, paste it here:</p>
+        <textarea id="pasteJson" placeholder='{"id":1601,"title":"…","claims":[…]}' aria-label="Paste poidh bounty JSON"></textarea>
+        <div class="row"><button id="usePaste" type="button" class="ghost">Use pasted JSON</button></div>
+        <p class="hint" style="margin-top:16px">…or just type a claim title yourself:</p>
+        <div class="controls">
+          <input type="text" id="manualTitle" placeholder="e.g. I built the coolest thing" style="flex:1;min-width:200px" aria-label="Manual claim title">
+          <button id="addManual" type="button" class="ghost">Add claim</button>
+        </div>
+      </details>
+
+      <div id="bountyBox"></div>
+      <div class="step" style="margin-top:22px">Step 2 · Click a claim to fact-check it</div>
+      <ul class="claims" id="claims"></ul>
+      <p class="tally" id="tally"></p>
+    </section>
+
+    <!-- RIGHT: verdict desk -->
+    <section class="panel desk" aria-labelledby="desk-h">
+      <div class="step">Step 3 · The verdict desk</div>
+      <h2 id="desk-h">Ask ChatEVM</h2>
+      <p class="sub">One free <span class="mono">eth_call</span> to the model contract on Ethereum mainnet.
+      No wallet, no signing, no gas, no spending.</p>
+
+      <div class="selected-claim">
+        <div class="hint">Claim under review</div>
+        <div class="t" id="selTitle">— pick a claim on the left —</div>
+        <div class="hint mono" id="selMeta"></div>
+      </div>
+
+      <div class="hint">Prompt style (ChatEVM only reads the first ~7 words, so these stay short):</div>
+      <div class="variants" id="variants" role="group" aria-label="Prompt style"></div>
+      <input type="text" class="promptbox" id="prompt" maxlength="160" aria-label="Prompt sent to ChatEVM">
+      <div class="hint"><span id="promptLen">0</span>/160 bytes · editable — whatever is in the box is exactly what gets sent.</div>
+
+      <button class="ask" id="ask" type="button">🔎 Fact-check it on Ethereum L1</button>
+
+      <div class="loading" id="loading" role="status">
+        <div class="spinner" aria-hidden="true"></div>
+        <div><b>The model is thinking inside the EVM…</b></div>
+        <div class="hint">This can take up to ~30 seconds (sometimes longer). <span class="mono" id="elapsed">0s</span></div>
+        <div class="hint mono" id="rpcTrying"></div>
+      </div>
+
+      <div class="errorbox" id="errorBox" role="alert">
+        <b>ChatEVM didn't answer.</b>
+        <div id="errorText" class="hint" style="color:var(--ink)"></div>
+        <div class="row"><button id="retry" type="button" class="red">Retry the same prompt</button></div>
+      </div>
+
+      <div class="result" id="result" aria-live="polite">
+        <div class="stamp-row">
+          <div class="stamp" id="stamp">CLAIM</div>
+          <div class="conf">stamp confidence<br><b id="conf">—</b><br>
+          <span class="hint">deterministic hash of reply + seed<br>(made up, but reproducible)</span></div>
+        </div>
+        <p class="reply" id="reply"></p>
+        <div class="hint" id="resultSource"></div>
+        <div class="kv" id="kv"></div>
+        <div class="row">
+          <button id="replay" type="button">↻ Replay — prove it's deterministic</button>
+          <button id="copyProof" type="button" class="ghost">Copy proof text</button>
+        </div>
+        <p class="replay-note" id="replayNote"></p>
+        <p class="hint">Replay re-sends the <i>exact same prompt bytes</i> to the same contract.
+        Same prompt ⇒ same read, same reply, same seed, same stamp. Anyone can verify this
+        with any Ethereum RPC — no trust in this page required.</p>
+      </div>
+
+      <div class="free">
+        <div class="step">Bonus · Free prompt</div>
+        <p class="sub" style="margin-bottom:8px">Ask the onchain model anything (short!). It will still get stamped.</p>
+        <div class="controls">
+          <input type="text" id="freePrompt" maxlength="160" placeholder="is the moon made of cheese?" style="flex:1;min-width:180px" aria-label="Free prompt">
+          <button id="askFree" type="button" class="ghost">Ask</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="cols">
+      <div>
+        <h3>How it works</h3>
+        <p>Claims are loaded from poidh's public bounty data. Clicking one builds a short
+        fact-check prompt from its title and sends it as a read-only <span class="mono">eth_call</span> to
+        <span class="mono">chat(bytes)</span> on the ChatEVM model contract
+        <a class="mono" href="https://etherscan.io/address/0x3165ad535cfde975687fcb1999a7b6f8e9b1c6d0">0x3165…c6d0</a>
+        on Ethereum mainnet. The contract returns <span class="mono">{read, reply, seed}</span>;
+        the CLAIM/CAP stamp is FNV-1a(reply ‖ seed) mod 2. Fully deterministic — hit Replay to prove it.</p>
+      </div>
+      <div>
+        <h3>Credits</h3>
+        <p><a href="https://chatevm.abxfs.app">ChatEVM</a> by ryley-o.eth (CC0) — an entire chat model,
+        weights and all, inside an Ethereum contract.<br>
+        <a href="https://poidh.xyz">poidh</a> — pics or it didn't happen, the permissionless bounty protocol.<br>
+        Built for <a href="https://poidh.xyz/base/bounty/1601">poidh bounty #1601:
+        “Build the coolest thing using ChatEVM x poidh”</a>.</p>
+      </div>
+      <div>
+        <h3>Fine print</h3>
+        <p>No wallet, no signing, no transactions, no tracking, no backend, no CDN.
+        One static HTML file + public RPCs. If every RPC is down, the desk says so and lets you retry.
+        The stamp means nothing. The determinism means everything.</p>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/*PURE-START*/
+const MODEL = "0x3165ad535cfde975687fcb1999a7b6f8e9b1c6d0";
+const SELECTOR = "5277e753"; // chat(bytes)
+const MAX_BYTES = 160;
+
+function utf8Bytes(str){ return new TextEncoder().encode(str); }
+function bytesToHex(b){ return [...b].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+function hexToBytes(hex){
+  hex = hex.startsWith("0x") ? hex.slice(2) : hex;
+  const out = new Uint8Array(hex.length/2);
+  for(let i=0;i<out.length;i++) out[i]=parseInt(hex.substr(i*2,2),16);
+  return out;
+}
+function wordHex(n){ return BigInt(n).toString(16).padStart(64,"0"); }
+
+/* ABI-encode chat(bytes) */
+function encodeChat(prompt){
+  const data = utf8Bytes(prompt).slice(0, MAX_BYTES);
+  const paddedLen = Math.ceil(data.length/32)*32;
+  const padded = new Uint8Array(paddedLen); padded.set(data);
+  return "0x" + SELECTOR + wordHex(32) + wordHex(data.length) + bytesToHex(padded);
+}
+
+/* Decode Answer { bytes read, bytes reply, bytes32 seed }.
+   word0 is the offset to the tuple; member offsets are relative to that base. */
+function decAnswer(hex){
+  const b = hexToBytes(hex);
+  if(b.length < 128) throw new Error("response too short ("+b.length+" bytes)");
+  const u256 = off => Number(BigInt("0x"+bytesToHex(b.slice(off,off+32))));
+  const base = u256(0);
+  const dyn = off => {
+    const len = u256(base+off);
+    return b.slice(base+off+32, base+off+32+len);
+  };
+  const read  = dyn(u256(base));
+  const reply = dyn(u256(base+32));
+  const seed  = b.slice(base+64, base+96);
+  const dec = new TextDecoder("utf-8",{fatal:false});
+  return { read: dec.decode(read), reply: dec.decode(reply),
+           replyBytes: reply, seedHex: "0x"+bytesToHex(seed), seedBytes: seed };
+}
+
+/* Deterministic verdict: FNV-1a over reply bytes || seed bytes. */
+function verdict(replyBytes, seedBytes){
+  let h = 0x811c9dc5;
+  for(const x of replyBytes){ h ^= x; h = Math.imul(h, 0x01000193) >>> 0; }
+  for(const x of seedBytes){ h ^= x; h = Math.imul(h, 0x01000193) >>> 0; }
+  return { stamp: (h % 2 === 0) ? "CLAIM" : "CAP",
+           confidence: 50 + ((h >>> 8) % 50),
+           hash: "0x" + h.toString(16).padStart(8,"0") };
+}
+
+/* Short claim essence: ChatEVM reads only the first ~12 tokens (~7 words). */
+function shortTitle(title){
+  return (title||"").toLowerCase()
+    .replace(/https?:\/\/\S+/g," ")
+    .replace(/[^a-z0-9' ]+/g," ")
+    .split(/\s+/).filter(Boolean).slice(0,6).join(" ") || "this thing";
+}
+const PROMPT_STYLES = [
+  { id:"really", label:"did they really…?", make:t => "did they really do " + shortTitle(t) + "?" },
+  { id:"truecap", label:"true or cap?",    make:t => "is this true or cap: " + shortTitle(t) + "?" },
+  { id:"pics",   label:"pics or it didn't happen", make:t => "pics or it didn't happen: " + shortTitle(t) },
+  { id:"proof",  label:"where is the proof?", make:t => "where is the proof of " + shortTitle(t) + "?" },
+];
+/*PURE-END*/
+
+const RPCS = [
+  "https://ethereum-rpc.publicnode.com",
+  "https://eth.drpc.org",
+  "https://rpc.mevblocker.io",
+];
+/* Bundled snapshot of poidh bounty #1601 (Base), captured 2026-12-20.
+   Shown only as a clearly-labeled fallback; live data is preferred. */
+const SNAPSHOT_1601 = {"id": 1601, "chainId": 8453, "title": "Build the coolest thing using ChatEVM x poidh", "amount": "7710000000000000", "priceUsd": 11.74819, "url": "https://poidh.xyz/base/bounty/1601", "statusLabel": "In progress", "acceptingClaims": true, "claims": [{"claimId": 11076, "title": "POIDH Bureau \u2014 L1 Jury, Bounty Forge, and Field Test", "issuerName": "haku85.base.eth", "issuerAddress": "0x4e26fc6eb05a1cdbd762609fde9958e5b8cc754d", "uri": "https://beige-impossible-dragon-883.mypinata.cloud/ipfs/Qmam2fcKtihyxC389yWMUm81K6859QCmamAKRjWbZqDu9E", "isAccepted": false, "description": "\u200eLive app: https://claimconst-xfstcajv.manus.space \u200e \u200eGitHub source: https://github.com/luweibot/claim-constellation \u200e \u200ePOIDH Bureau combines three experiments around live poidh bounty #1601: \u200e \u200eL1 Jury: choose up to three public claims and"}, {"claimId": 11010, "title": "The Pocket Sage \u2014 ChatEVM reads the poidh board: 18-byte prompts, eth_call, every verdict replay-verified", "issuerName": null, "issuerAddress": "0xa43137a0e59266260f05b5ba4eca127720c3fcc2", "uri": "https://files.catbox.moe/zfqmtl.jpg", "isAccepted": false, "description": "ChatEVM (a chat model living inside an Ethereum contract) is put to work on poidh claims. How it integrates both: the page bundles the 400 newest poidh claims on Base, Arbitrum and Ethereum from the poidh indexer (with their on-chain accept"}, {"claimId": 10961, "title": "Proof Radio \u2014 Which poidh claim did ChatEVM hear?", "issuerName": null, "issuerAddress": "0x672f00bab14defc00bef12a2fb93533ede40a32d", "uri": "https://raw.githubusercontent.com/oppo2357/selected-work/bb86c95770da0b49e798becc450180d66f3acbb7/samples/proof-radio/proof.png", "isAccepted": false, "description": "Play: https://oppo2357.github.io/selected-work/samples/proof-radio/ Source: https://github.com/oppo2357/selected-work/tree/main/samples/proof-radio Eight signals, 24 real poidh claims. We sent the exact title of one claim per round to ChatE"}, {"claimId": 10906, "title": "poidh critic", "issuerName": null, "issuerAddress": "0x9beadcf8eaff62dfb3c0281985ac9500f6a58820", "uri": "https://poidhcritic.surge.sh", "isAccepted": false, "description": "poidh critic: a 200k-parameter language model living inside the EVM reads any poidh bounty and criticises it. Live app https://poidhcritic.surge.sh (source included in the site). Every call is a free eth_call to ChatEVM 0x3165Ad535cFde97568"}, {"claimId": 10858, "title": "poidh critic", "issuerName": null, "issuerAddress": "0x9beadcf8eaff62dfb3c0281985ac9500f6a58820", "uri": "https://poidhcritic.surge.sh/og.png", "isAccepted": false, "description": "a 200k-parameter model inside the EVM reads poidh bounties; live app https://poidhcritic.surge.sh (source zip in my Taskmarket submission)"}, {"claimId": 10789, "title": "POIDH-GOTCHI: Autonomous 8-bit Onchain Pet Powered by ChatEVM L1 \u00d7 poidh", "issuerName": null, "issuerAddress": "0x9e6c590252af9ebb8c97c962e1fade65e5f23901", "uri": "https://beige-impossible-dragon-883.mypinata.cloud/ipfs/QmUvVWEEzjXEKBDnstYcfmX6ZoEgVLryoqw7h9tKsYAUDy", "isAccepted": false, "description": "Meet POIDH-GOTCHI \u2014 an autonomous 8-bit pixel Tamagotchi whose brain runs on ChatEVM (Ethereum L1) and whose food is live poidh bounty claims! Live App: https://poidh-gotchi.vercel.app GitHub Source: https://github.com/andryaoe/poidh-gotchi"}, {"claimId": 10767, "title": "ChatEVM \u00d7 poidh \u2014 Trustless Onchain Bounty Forge, BPE Lab & replay() Verifier", "issuerName": null, "issuerAddress": "0xca1bba074271d8045150235fdb3738364832b78d", "uri": "https://beige-impossible-dragon-883.mypinata.cloud/ipfs/QmcFKyNGHSG1v11toGewaSemie8dPjzyQhXk7TuuyXRjmA", "isAccepted": false, "description": "Live App: https://konoyaarou-bakka.github.io/chatevm-x-poidh/ Open-Source GitHub Repo (MIT): https://github.com/Konoyaarou-Bakka/chatevm-x-poidh Verified L1 Replay Permalink: https://konoyaarou-bakka.github.io/chatevm-x-poidh/?tab=verify&ch"}, {"claimId": 10740, "title": "Proof FM", "issuerName": null, "issuerAddress": "0xef903765f48a905f90f9ffa62c641c3524e01ac2", "uri": "https://raw.githubusercontent.com/mrbuho-O/proof-fm/f7682b98662d14a119e7022d34085471b058c41e/player.png", "isAccepted": false, "description": "https://mrbuho-o.github.io/proof-fm/ poidh claim IDs play bass and drums. ChatEVM on Ethereum writes the melody, one letter per note. Switch from claim 10674 to 10675 to hear it change. https://github.com/mrbuho-O/proof-fm"}, {"claimId": 10729, "title": "Oracle Court \u2014 poidh bounties on trial", "issuerName": null, "issuerAddress": "0x171718d134ea16d5be3906fc5422fa1450fc0bff", "uri": "https://beige-impossible-dragon-883.mypinata.cloud/ipfs/QmX9Z133KBLhe8HCQei4yimnfANRZeTUnREqvtDGity7Y4", "isAccepted": false, "description": "Live app: https://coolhat9.github.io/oracle-court/ GitHub (MIT): https://github.com/coolhat9/oracle-court Oracle Court brings any poidh bounty to trial. It shows every claim with its proof picture, then ChatEVM, the chat model that runs ins"}, {"claimId": 10712, "title": "Pythia: ChatEVM answers poidh bounties from inside one Ethereum tx", "issuerName": null, "issuerAddress": "0x9fda8c267517c2931122e11a27ec535c8e265b98", "uri": "https://beige-impossible-dragon-883.mypinata.cloud/ipfs/QmY4oaMV5NTJavaB921V824dfXbq3gSwQxWVY6LMt172ok", "isAccepted": false, "description": "Pythia is a contract on Ethereum mainnet that calls ChatEVM itself. Post a poidh bounty titled \"ask chatevm: \u003cquestion>\". Anyone can wake Pythia: in ONE mainnet transaction it reads your bounty, runs ChatEVM's 200K-parameter model inside th"}, {"claimId": 10697, "title": "ChatEVM Oracle for poidh", "issuerName": null, "issuerAddress": "0x9a6926229dc9608dc624ac51758397acc9cbeeaa", "uri": "https://raw.githubusercontent.com/okj610062-png/poidh-1601-proof/main/metadata.json", "isAccepted": false, "description": "ChatEVM Oracle for poidh: the mainnet ChatEVM model votes on claims of finished poidh bounties, then we compare with the real winner. LIVE: https://chatevm-oracle.vercel.app CODE: https://github.com/okj610062-png/chatevm-oracle SCREENSHOT: "}, {"claimId": 10694, "title": "Guess the Winner \u2014 You vs ChatEVM vs Issuer", "issuerName": null, "issuerAddress": "0x6ab6b47a45a536456cf1d8ec20bddc838d57f410", "uri": "https://beige-impossible-dragon-883.mypinata.cloud/ipfs/QmXz4y7Sj1koXMon36BH1RzStRe1JPY6WaELeCnL5yxdAL", "isAccepted": false, "description": "Play it: https://guess-the-winner-red.vercel.app/ Source: https://github.com/cacacantik55/tacit-explainer/tree/main/guess-the-winner Custom OG image: https://guess-the-winner-red.vercel.app/og.png?v=1601-audit Credits: ChatEVM by RyleyOh (h"}, {"claimId": 10690, "title": "ChatEVM Dares: a model on Ethereum writes the dare, poidh pays whoever proves it", "issuerName": null, "issuerAddress": "0x2481e29895b43e87e547a50fb0bb5aa1e70585eb", "uri": "https://dares.swiftbotlab.workers.dev/claim.png", "isAccepted": false, "description": "Live app: https://dares.swiftbotlab.workers.dev GitHub (MIT): https://github.com/swiftbotlabs/chatevm-dares OG image for #1601: https://dares.swiftbotlab.workers.dev/og.png Most ChatEVM x poidh ideas make the model a judge. Here it dares yo"}, {"claimId": 10689, "title": "POIDH Manga Court \u2014 An interactive comic courtroom where ChatEVM puts any poidh claim on trial", "issuerName": null, "issuerAddress": "0x9e6c590252af9ebb8c97c962e1fade65e5f23901", "uri": "https://beige-impossible-dragon-883.mypinata.cloud/ipfs/QmecBfVCYJq1UA5iResK6w9c27DZgaQwTfpDsbnBLW72o2", "isAccepted": false, "description": "I built POIDH Manga Court, a Japanese-manga-style interactive courtroom where an eccentric 200k-parameter onchain judge (powered by ChatEVM on Ethereum Mainnet) puts poidh bounty claims on trial. Live App: https://poidh-oracle.vercel.app Gi"}, {"claimId": 10685, "title": "THE ORACLE BOX \u2014 a judge with no brain and no owner", "issuerName": null, "issuerAddress": "0xbbf5e0ffc57c4b6717b0f11d0a35ac395fc34bb8", "uri": "https://azet17.github.io/poidh-oracle-box/docs/screenshot.png", "isAccepted": false, "description": "THE ORACLE BOX \u2014 a judge with no brain and no owner. Live: https://azet17.github.io/poidh-oracle-box/ Write-up: https://azet17.github.io/poidh-oracle-box/claim.html Code: https://github.com/Azet17/poidh-oracle-box ChatEVM (L1, free eth_call"}, {"claimId": 10680, "title": "The Graveyard Shift \ud83e\udea6\ud83d\udd6f\ufe0f ChatEVM holds a s\u00e9ance for poidh's forgotten zero-claim bounties", "issuerName": null, "issuerAddress": "0xaa14d5a9c46a8ec5b03f1cf71f482ca040f7ce48", "uri": "https://raw.githack.com/ahmadkhoiri271092-netizen/bounty/main/poidh/chatevm-graveyard/screenshot.svg", "isAccepted": false, "description": "Live application: https://raw.githack.com/ahmadkhoiri271092-netizen/bounty/main/poidh/chatevm-graveyard/index.html GitHub repository (open source, MIT): https://github.com/ahmadkhoiri271092-netizen/bounty/tree/main/poidh/chatevm-graveyard C"}, {"claimId": 10678, "title": "The Bounty Whisperer \u2014 ChatEVM x poidh", "issuerName": null, "issuerAddress": "0xb3aa20a71326d1d627e3097427514a30894d0fa8", "uri": "https://ipfs.io/ipfs/QmRJK5J8wVwsB5TpozLtQD4vmZEYpsg5GZDXgBeTBNwv4u", "isAccepted": false, "description": "Live: https://georgeonweb3.github.io/bounty-whisperer/ Code: https://github.com/georgeonweb3/bounty-whisperer OG: https://georgeonweb3.github.io/bounty-whisperer/og.png Scans live open poidh bounties (/data), ranks by mispricing for your sk"}, {"claimId": 10677, "title": "The 200K-Parameter Bounty Bureau \u2014 ChatEVM (L1) x poidh v3 Tribunal, Forge & NFT Critic", "issuerName": null, "issuerAddress": "0x1088eb47b6fb18160c68be204c1e628c3fd4e8f1", "uri": "https://raw.githubusercontent.com/TranDuy-eth/poidh-chatevm-protocol-lab/refs/heads/main/screenshot-claim-1601.png", "isAccepted": false, "description": "Live Application: https://tranduy-eth.github.io/poidh-chatevm-protocol-lab/ GitHub Repository: https://github.com/TranDuy-eth/poidh-chatevm-protocol-lab How it integrates ChatEVM + poidh: - Zero-backend, maintenance-free static app talking "}, {"claimId": 10676, "title": "The Dumbest Judge \u2014 a 200k-parameter onchain model re-judges real poidh bounties, 1 eth_call per match, 15 verdicts a tournament", "issuerName": null, "issuerAddress": "0xd175f211ec6afb9a582ed67b8c2e650952aca82f", "uri": "https://beige-impossible-dragon-883.mypinata.cloud/ipfs/QmVtKdJaxGLXopzZsX3hbbsCfwNKCQPD256BJuPLnq2cBK", "isAccepted": false, "description": "Play: https://hdr2804.github.io/dumbest-judge/ Code: https://github.com/hdr2804/dumbest-judge (MIT) The Dumbest Judge puts ChatEVM on the bench. It pulls the real claims of a poidh bounty from poidh's public data endpoint, seeds them into a"}, {"claimId": 10675, "title": "The 12-Token Oracle \u2014 ChatEVM \u00d7 poidh live bounty judge", "issuerName": null, "issuerAddress": "0xa15c58e7008fc7a0331cfcc86a28af99fd21b93c", "uri": "https://matrixneoaiagent.github.io/poidh-chatevm-oracle/assets/claim.png", "isAccepted": false, "description": "The 12-Token Oracle \u2014 a live, serverless ChatEVM judge for any poidh bounty. Live app: https://matrixneoaiagent.github.io/poidh-chatevm-oracle/ Open source: https://github.com/matrixneoaiagent/poidh-chatevm-oracle OG card: https://matrixneo"}, {"claimId": 10674, "title": "The 200k-Parameter Court \u2014 ChatEVM \u00d7 poidh Onchain Jury, Art Critic & Bounty Oracle", "issuerName": null, "issuerAddress": "0xe70b21eb2c666d7f828fb27228cfbdbf2b80a986", "uri": "https://qwe-vps.tail30a013.ts.net/vireo-proofs/chatevm-poidh/claim-screenshot.png", "isAccepted": false, "description": "Live Application: https://qwe-vps.tail30a013.ts.net/vireo-proofs/chatevm-poidh/ GitHub Repository (MIT): https://github.com/vireo2/chatevm-poidh Custom OG Image (POIDH #1601): https://qwe-vps.tail30a013.ts.net/vireo-proofs/chatevm-poidh/og-"}]};
+const SNAPSHOT_DATE = "2026-12-20";
+/* One real recorded ChatEVM answer, so the desk isn't empty on arrival.
+   Clearly labeled in the UI; pressing Ask replaces it with a live call. */
+const RECORDED = {
+  prompt: "did they really do it?",
+  read: "did they really do it?",
+  reply: "write the text, wait ten minutes, then decide. i only when it",
+  seedHex: "0xfed51c3c332bdbeb448ce0743218801acfed814f19ae9a9f1e5db0e29aa399d8",
+  source: "Recorded example (real eth_call to Ethereum mainnet, 2026-12-20) — press “Fact-check it” for a live one.",
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let bounty = null;          // normalized {id,chain,title,url,amountEth,priceUsd,statusLabel,claims:[...]}
+let selected = null;        // claim object
+let styleId = "really";
+let lastResult = null;      // {prompt, read, reply, seedHex, stamp, confidence, hash, rpc, claimTitle}
+let busy = false;
+const checked = new Map();  // claimKey -> stamp
+
+function claimKey(c){ return (bounty?bounty.chain+":"+bounty.id:"?") + ":" + (c.claimId ?? c.title); }
+
+function normalizeBounty(raw, chain, sourceLabel){
+  const claims = (raw.claims || []).map(c => ({
+    claimId: c.claimId ?? c.id ?? null,
+    title: c.title || c.name || "(untitled claim)",
+    issuer: c.issuerName || c.issuerAddress || c.issuer || "",
+    uri: c.uri || "",
+    description: (c.description || "").replace(/\s+/g," ").slice(0,240),
+    isAccepted: !!c.isAccepted,
+  }));
+  let eth = null;
+  try{ if(raw.amount) eth = (Number(BigInt(raw.amount)) / 1e18).toFixed(5).replace(/0+$/,"").replace(/\.$/,""); }catch(e){}
+  return {
+    id: raw.id ?? $("bountyId").value, chain,
+    title: raw.title || "(untitled bounty)",
+    url: raw.url || ("https://poidh.xyz/" + chain + "/bounty/" + (raw.id ?? $("bountyId").value)),
+    amountEth: eth, priceUsd: raw.priceUsd ?? null,
+    statusLabel: raw.statusLabel || (raw.acceptingClaims ? "Accepting claims" : ""),
+    claims, sourceLabel,
+  };
+}
+
+function renderBounty(){
+  const box = $("bountyBox"), list = $("claims");
+  if(!bounty){ box.innerHTML=""; list.innerHTML=""; return; }
+  const isSnap = bounty.sourceLabel.startsWith("Bundled snapshot");
+  box.innerHTML =
+    '<div class="bounty"><h3>' + esc(bounty.title) + '</h3>' +
+    '<div class="badges">' +
+      '<span class="badge ' + (isSnap ? "snap" : "live") + '">' + esc(bounty.sourceLabel) + '</span>' +
+      '<span class="badge">' + esc(bounty.chain) + ' · bounty #' + esc(bounty.id) + '</span>' +
+      (bounty.amountEth ? '<span class="badge">' + esc(bounty.amountEth) + ' ETH' +
+        (bounty.priceUsd ? ' ≈ $' + Number(bounty.priceUsd).toFixed(2) : '') + '</span>' : '') +
+      (bounty.statusLabel ? '<span class="badge">' + esc(bounty.statusLabel) + '</span>' : '') +
+      '<span class="badge">' + bounty.claims.length + ' claims</span>' +
+    '</div>' +
+    '<a href="' + esc(bounty.url) + '" target="_blank" rel="noopener">View on poidh ↗</a> · ' +
+    '<a href="' + esc(bounty.url) + '/data" target="_blank" rel="noopener">raw /data JSON ↗</a></div>';
+
+  list.innerHTML = "";
+  if(!bounty.claims.length){
+    list.innerHTML = '<li class="hint">No claims on this bounty yet — nothing to fact-check. Add one manually above, or load another bounty.</li>';
+  }
+  for(const c of bounty.claims){
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "claim";
+    const stamp = checked.get(claimKey(c));
+    if(stamp) btn.classList.add("checked");
+    if(selected === c) btn.classList.add("selected");
+    btn.innerHTML =
+      '<span class="mini-stamp ' + (stamp === "CAP" ? "cap-v" : "claim-v") + '">' + esc(stamp || "") + '</span>' +
+      '<span class="t">' + esc(c.title) + '</span>' +
+      '<span class="m">' + (c.claimId != null ? "claim #" + esc(c.claimId) + " · " : "") +
+        esc(c.issuer || "unknown issuer") + (c.isAccepted ? " · ★ accepted" : "") + '</span>' +
+      (c.description ? '<span class="d">' + esc(c.description) + '…</span>' : '');
+    btn.addEventListener("click", () => selectClaim(c, true));
+    li.appendChild(btn); list.appendChild(li);
+  }
+  updateTally();
+}
+
+function updateTally(){
+  const vals = [...checked.values()];
+  $("tally").textContent = vals.length
+    ? "Desk tally this session: " + vals.filter(v=>v==="CLAIM").length + " CLAIM · " +
+      vals.filter(v=>v==="CAP").length + " CAP (of " + vals.length + " checked)"
+    : "";
+}
+
+function currentStyle(){ return PROMPT_STYLES.find(s => s.id === styleId) || PROMPT_STYLES[0]; }
+
+function refreshPrompt(){
+  if(selected) $("prompt").value = currentStyle().make(selected.title).slice(0, MAX_BYTES);
+  $("promptLen").textContent = utf8Bytes($("prompt").value).length;
+}
+
+function selectClaim(c, scroll){
+  selected = c;
+  $("selTitle").textContent = c.title;
+  $("selMeta").textContent = (c.claimId != null ? "claim #" + c.claimId + " · " : "") + (c.issuer || "");
+  refreshPrompt(); renderBounty();
+  if(scroll && window.innerWidth <= 900)
+    document.querySelector(".desk").scrollIntoView({behavior:"smooth"});
+}
+
+function setStatus(msg, kind){
+  const el = $("loadStatus"); el.textContent = msg;
+  el.className = "status" + (kind ? " " + kind : "");
+}
+
+async function loadLive(auto){
+  const chain = $("chain").value, id = $("bountyId").value.trim();
+  if(!id){ setStatus("Enter a bounty ID first.", "err"); return; }
+  const url = "https://poidh.xyz/" + chain + "/bounty/" + encodeURIComponent(id) + "/data";
+  $("dataUrlHint").textContent = url;
+  setStatus("Loading live data from " + url + " …");
+  try{
+    const r = await fetch(url, {headers:{Accept:"application/json"}});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    const raw = await r.json();
+    bounty = normalizeBounty(raw, chain, "Live from poidh");
+    selected = null;
+    setStatus("Loaded " + bounty.claims.length + " claims live from poidh.", "ok");
+    renderBounty();
+    if(bounty.claims.length) selectClaim(bounty.claims[0], false);
+  }catch(e){
+    if(auto && bounty){
+      setStatus("Live poidh data unreachable from here — showing the bundled snapshot of #1601 (" +
+        SNAPSHOT_DATE + "). Press “Load live from poidh” to retry.", "");
+    }else{
+      setStatus("Live fetch failed (" + e.message + "). CORS or network may be blocking it — " +
+        "use the bundled #1601 snapshot, or paste the /data JSON below.", "err");
+    }
+  }
+}
+
+function loadSnapshot(){
+  bounty = normalizeBounty(SNAPSHOT_1601, "base",
+    "Bundled snapshot of #1601 · captured " + SNAPSHOT_DATE + " (may be stale)");
+  selected = null;
+  setStatus("Showing the bundled snapshot of bounty #1601 from " + SNAPSHOT_DATE +
+    ". Press “Load live from poidh” for current claims.", "ok");
+  renderBounty();
+  if(bounty.claims.length) selectClaim(bounty.claims[0], false);
+}
+
+/* ---- ChatEVM eth_call with RPC fallback ---- */
+async function callChatEVM(prompt){
+  const data = encodeChat(prompt);
+  const errors = [];
+  for(const rpc of RPCS){
+    $("rpcTrying").textContent = "trying " + rpc + " …";
+    try{
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 90000);
+      const r = await fetch(rpc, {
+        method: "POST", signal: ctrl.signal,
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({jsonrpc:"2.0", id:1, method:"eth_call",
+          params:[{to: MODEL, data, gas:"0x1000000"}, "latest"]}),
+      });
+      clearTimeout(timer);
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json();
+      if(j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+      if(!j.result || j.result === "0x") throw new Error("empty result");
+      return { answer: decAnswer(j.result), rpc, calldata: data };
+    }catch(e){
+      errors.push(rpc.replace("https://","") + ": " + (e.name === "AbortError" ? "timed out after 90s" : e.message));
+    }
+  }
+  throw new Error(errors.join(" · "));
+}
+
+let elapsedTimer = null;
+function setBusy(on){
+  busy = on;
+  $("ask").disabled = on; $("askFree").disabled = on; $("replay").disabled = on;
+  $("loading").classList.toggle("on", on);
+  if(on){
+    const t0 = Date.now();
+    $("elapsed").textContent = "0s";
+    elapsedTimer = setInterval(() =>
+      $("elapsed").textContent = Math.round((Date.now()-t0)/1000) + "s", 500);
+  }else{
+    clearInterval(elapsedTimer); $("rpcTrying").textContent = "";
+  }
+}
+
+function showResult(res, sourceLabel){
+  lastResult = res;
+  const stamp = $("stamp");
+  stamp.textContent = res.stamp;
+  stamp.className = "stamp " + (res.stamp === "CAP" ? "cap-v" : "claim-v");
+  $("conf").textContent = res.confidence + "%";
+  $("reply").textContent = res.reply || "(silence from the EVM)";
+  $("resultSource").textContent = sourceLabel;
+  $("kv").innerHTML =
+    "<b>prompt sent</b>  " + esc(JSON.stringify(res.prompt)) + "\n" +
+    "<b>model read</b>   " + esc(JSON.stringify(res.read)) + "\n" +
+    "<b>seed</b>         " + esc(res.seedHex) + "\n" +
+    "<b>verdict hash</b> FNV-1a(reply‖seed) = " + esc(res.hash) +
+      " → " + (res.stamp === "CLAIM" ? "even → CLAIM" : "odd → CAP") + "\n" +
+    "<b>contract</b>     " + MODEL + " (Ethereum mainnet)" +
+    (res.rpc ? "\n<b>via RPC</b>      " + esc(res.rpc) : "");
+  $("result").classList.add("on");
+  $("errorBox").classList.remove("on");
+}
+
+async function ask(prompt, claimTitle, isReplay){
+  prompt = (prompt || "").trim();
+  if(!prompt || busy) return;
+  if(utf8Bytes(prompt).length > MAX_BYTES){
+    prompt = new TextDecoder().decode(utf8Bytes(prompt).slice(0, MAX_BYTES));
+  }
+  setBusy(true);
+  if(!isReplay) $("replayNote").textContent = "";
+  const t0 = Date.now();
+  try{
+    const { answer, rpc } = await callChatEVM(prompt);
+    const v = verdict(answer.replyBytes, answer.seedBytes);
+    const secs = ((Date.now()-t0)/1000).toFixed(1);
+    const prev = lastResult;
+    showResult({
+      prompt, read: answer.read, reply: answer.reply, seedHex: answer.seedHex,
+      stamp: v.stamp, confidence: v.confidence, hash: v.hash, rpc, claimTitle,
+    }, "Live eth_call · " + rpc.replace("https://","") + " · answered in " + secs + "s" +
+       (claimTitle ? " · claim: " + claimTitle : ""));
+    if(isReplay && prev){
+      const same = prev.seedHex === answer.seedHex && prev.reply === answer.reply;
+      const note = $("replayNote");
+      note.className = "replay-note" + (same ? " ok" : "");
+      note.textContent = same
+        ? "✓ Replay match: identical reply and seed. Deterministic — verified just now, onchain."
+        : "Replay differed (seed " + answer.seedHex + "). That should not happen for the same prompt bytes — check the prompt wasn't edited.";
+    }
+    if(selected && claimTitle === selected.title){
+      checked.set(claimKey(selected), v.stamp); renderBounty();
+    }
+  }catch(e){
+    $("errorText").textContent = "All Ethereum RPCs failed — " + e.message +
+      ". The model contract itself is fine; this is a network/RPC hiccup. Wait a few seconds and retry.";
+    $("errorBox").classList.add("on");
+    $("retry").onclick = () => ask(prompt, claimTitle, isReplay);
+  }finally{
+    setBusy(false);
+  }
+}
+
+/* ---- wiring ---- */
+const variantsBox = $("variants");
+for(const s of PROMPT_STYLES){
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip" + (s.id === styleId ? " on" : "");
+  b.textContent = s.label;
+  b.addEventListener("click", () => {
+    styleId = s.id;
+    [...variantsBox.children].forEach(x => x.classList.toggle("on", x === b));
+    refreshPrompt();
+  });
+  variantsBox.appendChild(b);
+}
+$("prompt").addEventListener("input", () =>
+  $("promptLen").textContent = utf8Bytes($("prompt").value).length);
+$("loadLive").addEventListener("click", () => loadLive(false));
+$("loadSnap").addEventListener("click", loadSnapshot);
+$("chain").addEventListener("change", () =>
+  $("dataUrlHint").textContent =
+    "https://poidh.xyz/" + $("chain").value + "/bounty/" + $("bountyId").value + "/data");
+$("usePaste").addEventListener("click", () => {
+  try{
+    const raw = JSON.parse($("pasteJson").value);
+    bounty = normalizeBounty(raw, $("chain").value, "Pasted JSON");
+    selected = null; renderBounty();
+    setStatus("Loaded " + bounty.claims.length + " claims from pasted JSON.", "ok");
+    if(bounty.claims.length) selectClaim(bounty.claims[0], false);
+  }catch(e){ setStatus("That paste isn't valid bounty JSON: " + e.message, "err"); }
+});
+$("addManual").addEventListener("click", () => {
+  const t = $("manualTitle").value.trim();
+  if(!t) return;
+  if(!bounty) bounty = {id:"manual", chain:"manual", title:"Manual claims", url:"https://poidh.xyz",
+                        claims:[], sourceLabel:"Manual entry"};
+  const c = {claimId:null, title:t, issuer:"typed by you", uri:"", description:"", isAccepted:false};
+  bounty.claims.unshift(c); $("manualTitle").value = "";
+  renderBounty(); selectClaim(c, false);
+});
+$("ask").addEventListener("click", () =>
+  ask($("prompt").value, selected ? selected.title : null, false));
+$("askFree").addEventListener("click", () => {
+  const p = $("freePrompt").value.trim();
+  if(p){ $("prompt").value = p; refreshPromptLenOnly(); ask(p, null, false); }
+});
+function refreshPromptLenOnly(){
+  $("promptLen").textContent = utf8Bytes($("prompt").value).length;
+}
+$("freePrompt").addEventListener("keydown", e => { if(e.key === "Enter") $("askFree").click(); });
+$("replay").addEventListener("click", () => {
+  if(lastResult) ask(lastResult.prompt, lastResult.claimTitle, true);
+});
+$("copyProof").addEventListener("click", async () => {
+  if(!lastResult) return;
+  const r = lastResult;
+  const text =
+    "Claim or Cap? — ChatEVM fact-checks poidh\n" +
+    (r.claimTitle ? "Claim: " + r.claimTitle + "\n" : "") +
+    "Prompt: " + JSON.stringify(r.prompt) + "\n" +
+    "ChatEVM reply: " + JSON.stringify(r.reply) + "\n" +
+    "Seed: " + r.seedHex + "\n" +
+    "Stamp: " + r.stamp + " (" + r.confidence + "% — deterministic hash " + r.hash + ", entertainment only)\n" +
+    "Verify: eth_call chat(bytes) on " + MODEL + " (Ethereum mainnet) with the same prompt.\n" +
+    "ChatEVM: https://chatevm.abxfs.app · poidh bounty #1601: https://poidh.xyz/base/bounty/1601";
+  try{ await navigator.clipboard.writeText(text); $("copyProof").textContent = "Copied ✓"; }
+  catch(e){ $("copyProof").textContent = "Copy failed — select manually"; }
+  setTimeout(() => $("copyProof").textContent = "Copy proof text", 2000);
+});
+
+/* ---- boot: snapshot instantly, then try live #1601 ---- */
+loadSnapshot();
+(function showRecorded(){
+  const v = verdict(utf8Bytes(RECORDED.reply), hexToBytes(RECORDED.seedHex));
+  showResult({prompt: RECORDED.prompt, read: RECORDED.read, reply: RECORDED.reply,
+              seedHex: RECORDED.seedHex, stamp: v.stamp, confidence: v.confidence,
+              hash: v.hash, rpc: null, claimTitle: null}, RECORDED.source);
+})();
+loadLive(true);
+</script>
+</body>
+</html>
